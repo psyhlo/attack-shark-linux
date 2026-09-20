@@ -136,7 +136,7 @@
        height="68.0"
        rx="5.0"
        ry="5.0" />
-    <!-- Upper DPI Button (+) -->
+    <!-- Upper DPI Button (-) -->
     <g id="button5" transform="translate(0,400.00009)" inkscape:label="#button5">
       <rect
          style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
@@ -148,11 +148,11 @@
          rx="3.5"
          ry="3.5" />
       <path
-         d="M 281.5,121.0 V 129.0 M 277.5,125.0 H 285.5"
+         d="M 277.5,125.0 H 285.5"
          style="stroke:#555753;stroke-width:1.2;stroke-linecap:round"
-         id="dpi-plus-glyph" />
+         id="dpi-minus-glyph" />
     </g>
-    <!-- Lower DPI Button (-) -->
+    <!-- Lower DPI Button (+) -->
     <g id="button5-sub" transform="translate(0,400.00009)" inkscape:label="#button5-sub">
       <rect
          style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
@@ -164,9 +164,9 @@
          rx="3.5"
          ry="3.5" />
       <path
-         d="M 277.5,145.0 H 285.5"
+         d="M 281.5,141.0 V 149.0 M 277.5,145.0 H 285.5"
          style="stroke:#555753;stroke-width:1.2;stroke-linecap:round"
-         id="dpi-minus-glyph" />
+         id="dpi-plus-glyph" />
     </g>
     <!-- LED Light directly below the DPI buttons -->
     <g id="led0" transform="translate(0,400.00009)" inkscape:label="#led0">
