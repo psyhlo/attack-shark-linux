@@ -1,0 +1,13 @@
+[Unit]
+Description=Attack Shark X6 Battery Tray Indicator
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/attack_shark_tray.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
