@@ -125,24 +125,59 @@
        y="15.044975"
        rx="0"
        ry="0" />
-    <path
-       transform="translate(0,400.00009)"
-       style="display:inline;opacity:1;fill:#d3d3ce;fill-opacity:1;stroke:#babdb6;stroke-width:1.5;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 267.69435,112.88968 25.82029,0.0837 0.40098,45.62246 c -3.09214,13.17174 -23.47755,15.50099 -27.35134,0 z"
-       id="rect1003"
-       inkscape:connector-curvature="0"
-       sodipodi:nodetypes="ccccc" />
+    <!-- Recessed cavity under scroll wheel -->
     <rect
        transform="translate(0,400.00009)"
-       inkscape:label="#button5"
-       ry="5.2884812"
-       rx="6.152226"
-       y="132.22084"
-       x="273.28256"
-       height="31.288317"
-       width="13.468106"
-       id="button5"
-       style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#babdb6;stroke-width:0.99999988;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal" />
+       style="display:inline;opacity:1;fill:#b8bab3;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+       id="rect1003"
+       x="268.0"
+       y="112.5"
+       width="27.0"
+       height="68.0"
+       rx="5.0"
+       ry="5.0" />
+    <!-- Upper DPI Button (+) -->
+    <g id="button5" transform="translate(0,400.00009)" inkscape:label="#button5">
+      <rect
+         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+         id="button5-body"
+         x="274.0"
+         y="116.5"
+         width="15.0"
+         height="17.0"
+         rx="3.5"
+         ry="3.5" />
+      <path
+         d="M 281.5,121.0 V 129.0 M 277.5,125.0 H 285.5"
+         style="stroke:#555753;stroke-width:1.2;stroke-linecap:round"
+         id="dpi-plus-glyph" />
+    </g>
+    <!-- Lower DPI Button (-) -->
+    <g id="button5-sub" transform="translate(0,400.00009)" inkscape:label="#button5-sub">
+      <rect
+         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
+         id="button5-sub-body"
+         x="274.0"
+         y="136.5"
+         width="15.0"
+         height="17.0"
+         rx="3.5"
+         ry="3.5" />
+      <path
+         d="M 277.5,145.0 H 285.5"
+         style="stroke:#555753;stroke-width:1.2;stroke-linecap:round"
+         id="dpi-minus-glyph" />
+    </g>
+    <!-- LED Light directly below the DPI buttons -->
+    <g id="led0" transform="translate(0,400.00009)" inkscape:label="#led0">
+      <ellipse
+         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#00ff88;fill-opacity:1;stroke:#555753;stroke-width:0.8;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-opacity:1"
+         id="led0-lens"
+         cx="281.5"
+         cy="165.0"
+         rx="4.5"
+         ry="3.5" />
+    </g>
     <path
        style="display:inline;fill:#d3d3ce;fill-opacity:1;stroke:#babdb6;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
        d="m 294.34961,52.697266 c 7.67404,38.319455 12.12064,93.009104 13.58789,139.437504 l 4.29102,2.33203 0.31445,0.13867 c -0.72941,-54.66832 -6.01154,-90.81008 -13.63086,-137.371095 -1.18866,-1.479179 -2.73716,-2.997879 -4.5625,-4.537109 z"
@@ -172,21 +207,7 @@
        style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#babdb6;stroke-width:1;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
        d="m 183.47044,134.90318 -3.23828,3.46679 -2.36328,40.83203 3.375,2.76368 c 0.0158,-0.0318 0.0292,-0.0639 0.0449,-0.0957 0.4971,-15.01188 1.2161,-30.49256 2.37305,-45.99218 -0.0654,-0.32133 -0.12562,-0.6554 -0.19141,-0.97461 z"
        id="button4" />
-    <path
-       style="color:#000000;display:inline;overflow:visible;fill:none;fill-opacity:1;stroke:#babdb6;stroke-width:10;stroke-linecap:square;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       id="led0"
-       sodipodi:type="arc"
-       sodipodi:cx="-328.60678"
-       sodipodi:cy="280.97754"
-       sodipodi:rx="13.376111"
-       sodipodi:ry="13.525835"
-       sodipodi:start="0.78539816"
-       sodipodi:end="5.4977871"
-       sodipodi:arc-type="arc"
-       d="m -319.14844,290.54175 a 13.376111,13.525835 0 0 1 -18.91668,0 13.376111,13.525835 0 0 1 0,-19.12842 13.376111,13.525835 0 0 1 18.91668,0"
-       sodipodi:open="true"
-       transform="rotate(-90,200.00004,200.00004)"
-       inkscape:label="#led0" />
+
     <path
        transform="translate(0,400.00009)"
        style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#babdb6;stroke-width:1;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
@@ -194,14 +215,7 @@
        id="button3"
        inkscape:connector-curvature="0"
        sodipodi:nodetypes="cccccsc" />
-    <path
-       transform="translate(0,400.00009)"
-       sodipodi:nodetypes="ccccsccsccccc"
-       id="led1"
-       d="m 381.38813,191.93864 c 0.0522,5.34015 0.0617,10.85826 0.0263,16.58033 -0.72942,29.90515 -1.0847,63.71142 -15.71414,103.07446 -17.08786,39.6828 -37.88124,68.8028 -84.50986,68.69579 -68.51385,-0.40567 -102.5926,-84.58692 -100.58708,-173.36506 0.11095,-4.91156 0.2425,-9.86517 0.38356,-14.93656 l 2.19839,0.0215 c -0.13796,4.95985 -0.26661,11.86142 -0.37513,16.66495 -1.96142,86.82554 31.36807,166.8792 98.37558,167.27594 45.60344,0.10466 65.93966,-26.09877 82.65183,-64.90878 14.30779,-38.49728 14.65526,-71.56001 15.36865,-100.80742 0.0346,-5.59622 0.0253,-13.00199 -0.0257,-18.22469 z"
-       style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#babdb6;fill-opacity:1;stroke:#babdb6;stroke-width:1.5;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
-       inkscape:connector-curvature="0"
-       inkscape:label="#led1" />
+
   </g>
   <g
      inkscape:groupmode="layer"
@@ -260,7 +274,7 @@
     <g
        id="button5-path">
       <rect
-         y="147.48535"
+         y="124.5"
          x="485"
          height="1"
          width="1"
@@ -268,18 +282,18 @@
          style="color:#000000;text-align:start;overflow:visible;fill:#888a85;fill-opacity:1;stroke:none;stroke-linecap:round"
          inkscape:label="#rect871" />
       <path
-         style="color:#000000;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
-         d="M 484.55132,147.9915 H 280.86242"
+         style="color:#000000;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
+         d="M 484.55132,125.0 H 281.5"
          id="path51"
          inkscape:connector-curvature="0"
          sodipodi:nodetypes="cc" />
       <rect
-         style="color:#000000;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
+         style="color:#000000;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
          id="rect53"
          width="6.999999"
          height="6.999999"
-         x="276.5166"
-         y="144.36501" />
+         x="278.0"
+         y="121.5" />
     </g>
     <g
        id="button2-path"
@@ -369,48 +383,24 @@
       <path
          inkscape:connector-curvature="0"
          id="path877"
-         d="M 485,329.52026 H 281.05416"
-         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
+         d="M 485,165.0 H 281.5"
+         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
          sodipodi:nodetypes="cc" />
       <rect
-         y="326.02026"
-         x="277.47754"
+         y="161.5"
+         x="278.0"
          height="6.999999"
          width="6.999999"
          id="rect879"
-         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal" />
+         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal" />
       <rect
          inkscape:label="#rect881"
-         y="329.02026"
+         y="164.5"
          x="485"
          height="1"
          width="1"
          id="led0-leader"
          style="color:#000000;text-align:start;display:inline;overflow:visible;fill:#888a85;fill-opacity:1;stroke:none;stroke-linecap:round" />
-    </g>
-    <g
-       id="led1-path">
-      <path
-         sodipodi:nodetypes="cc"
-         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
-         d="M 484.99745,272.95285 H 379.23883"
-         id="path4525"
-         inkscape:connector-curvature="0" />
-      <rect
-         style="color:#000000;text-align:start;display:inline;overflow:visible;fill:#888a85;fill-opacity:1;stroke:none;stroke-linecap:round"
-         id="led1-leader"
-         width="1"
-         height="1"
-         x="485"
-         y="272.45285"
-         inkscape:label="#rect881" />
-      <rect
-         style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;marker-start:none;marker-mid:none;marker-end:none;paint-order:normal"
-         id="rect4544"
-         width="6.999999"
-         height="6.999999"
-         x="375.73883"
-         y="269.45285" />
     </g>
   </g>
 </svg>
