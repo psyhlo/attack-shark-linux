@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Attack Shark Wireless Gaming Mouse Tray Indicator
-Monitors battery level, charging status, and DPI changes via USB HID.
+Monitors battery level, charging status, and DPI changes via USB HID & libratbag/ratbagd D-Bus.
 """
 
 import os
@@ -20,7 +20,7 @@ except ImportError:
 import gi
 gi.require_version('Gtk', '3.0')
 gi.require_version('AppIndicator3', '0.1')
-from gi.repository import Gtk, AppIndicator3, GLib
+from gi.repository import Gtk, AppIndicator3, GLib, Gio
 
 # Try importing icons module from same directory
 try:
@@ -35,17 +35,21 @@ TARGET_INTERFACE = 2
 
 ICONS_DIR = os.path.expanduser('~/.local/share/attack-shark/icons')
 
-# DPI Stage to DPI value mapping (Factory defaults for PixArt PAW3395)
-DPI_MAP = {
-    1: 800,
-    2: 1600,
-    3: 2400,
-    4: 3200,
-    5: 5000,
-    6: 26000,
-}
+# Fallback DPI Stage to DPI value mapping (Factory defaults for PixArt PAW3395)
+DEFAULT_DPI_STAGES = [
+    (1, 800),
+    (2, 1600),
+    (3, 2400),
+    (4, 3200),
+    (5, 5000),
+    (6, 22000),
+]
+DPI_MAP = dict(DEFAULT_DPI_STAGES)
 
 menu_items = {}
+dpi_radio_items = []
+is_updating_dpi_ui = False
+
 
 def send_notification(title: str, message: str, icon: str = "input-mouse", urgency: str = "normal"):
     """Sends a desktop notification using notify-send."""
@@ -61,12 +65,14 @@ def send_notification(title: str, message: str, icon: str = "input-mouse", urgen
     except Exception:
         pass
 
+
 def find_device_path():
     """Finds the HID path for Interface 2 of the Compx/Beken wireless receiver."""
     for dev in hid.enumerate(VENDOR_ID, PRODUCT_ID):
         if dev.get('interface_number') == TARGET_INTERFACE:
             return dev['path']
     return None
+
 
 def get_battery_icon(percentage, is_charging, is_full):
     if percentage is None:
@@ -85,7 +91,8 @@ def get_battery_icon(percentage, is_charging, is_full):
         return "mouse_low"
     return "mouse_critical"
 
-def update_ui(indicator, pct, status_code, is_connected=True, dpi_str=None):
+
+def update_ui(indicator, pct, status_code, is_connected=True):
     now_str = datetime.datetime.now().strftime("%H:%M:%S")
 
     if not is_connected or pct is None:
@@ -122,10 +129,201 @@ def update_ui(indicator, pct, status_code, is_connected=True, dpi_str=None):
         GLib.idle_add(menu_items['status'].set_label, status_text)
     if 'time' in menu_items and is_connected and pct is not None:
         GLib.idle_add(menu_items['time'].set_label, f"Последно отчитане: {now_str}")
-    if dpi_str and 'dpi' in menu_items:
-        GLib.idle_add(menu_items['dpi'].set_label, f"DPI: {dpi_str}")
 
-def event_listener_loop(indicator):
+
+class RatbagDpiManager:
+    """
+    Integrates with libratbag / ratbagd over DBus (org.freedesktop.ratbag1).
+    Synchronizes sensitivity (DPI) bidirectionally with Piper, ratbagctl, and hardware.
+    """
+    def __init__(self, on_dpi_changed=None):
+        self.on_dpi_changed = on_dpi_changed
+        self.bus = None
+        self.device_path = None
+        self.profile_path = None
+        self.resolutions = []  # list of dicts: {'index': int, 'dpi': int, 'path': str, 'is_active': bool}
+        self.active_index = None
+        self.active_dpi = None
+        self.sub_id = None
+        self._initial_notified = False
+
+        try:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            self._discover()
+            self._subscribe()
+        except Exception as e:
+            print(f"[Ratbag DBus] Init warning: {e}", flush=True)
+
+    def _discover(self):
+        if not self.bus:
+            return
+        try:
+            mgr = Gio.DBusProxy.new_sync(
+                self.bus, Gio.DBusProxyFlags.NONE, None,
+                'org.freedesktop.ratbag1',
+                '/org/freedesktop/ratbag1',
+                'org.freedesktop.ratbag1.Manager',
+                None
+            )
+            devices = mgr.get_cached_property('Devices')
+            if not devices:
+                return
+
+            for dev_path in devices.unpack():
+                dev_proxy = Gio.DBusProxy.new_sync(
+                    self.bus, Gio.DBusProxyFlags.NONE, None,
+                    'org.freedesktop.ratbag1',
+                    dev_path,
+                    'org.freedesktop.ratbag1.Device',
+                    None
+                )
+                model = dev_proxy.get_cached_property('Model').unpack()
+                if '1d57:fa60' in model or '1d57:fa55' in model:
+                    self.device_path = dev_path
+                    profiles = dev_proxy.get_cached_property('Profiles').unpack()
+                    if profiles:
+                        self.profile_path = profiles[0]
+                        self._load_resolutions()
+                    break
+        except Exception as e:
+            print(f"[Ratbag DBus] Discovery error: {e}", flush=True)
+
+    def _load_resolutions(self):
+        if not self.profile_path:
+            return
+        try:
+            prof_proxy = Gio.DBusProxy.new_sync(
+                self.bus, Gio.DBusProxyFlags.NONE, None,
+                'org.freedesktop.ratbag1',
+                self.profile_path,
+                'org.freedesktop.ratbag1.Profile',
+                None
+            )
+            res_paths = prof_proxy.get_cached_property('Resolutions').unpack()
+            self.resolutions = []
+            for r_path in res_paths:
+                r_proxy = Gio.DBusProxy.new_sync(
+                    self.bus, Gio.DBusProxyFlags.NONE, None,
+                    'org.freedesktop.ratbag1',
+                    r_path,
+                    'org.freedesktop.ratbag1.Resolution',
+                    None
+                )
+                idx = r_proxy.get_cached_property('Index').unpack()
+                dpi = r_proxy.get_cached_property('Resolution').unpack()
+                is_active = r_proxy.get_cached_property('IsActive').unpack()
+                info = {'index': idx, 'dpi': dpi, 'path': r_path, 'is_active': is_active}
+                self.resolutions.append(info)
+                if is_active:
+                    self.active_index = idx
+                    self.active_dpi = dpi
+
+            print(f"[Ratbag DBus] Found {len(self.resolutions)} resolutions. Active: {self.active_dpi} DPI (Stage {self.active_index + 1})", flush=True)
+            if self.on_dpi_changed and self.active_dpi is not None:
+                self.on_dpi_changed(self.active_dpi, self.active_index + 1, notify=False)
+        except Exception as e:
+            print(f"[Ratbag DBus] Error loading resolutions: {e}", flush=True)
+
+    def _subscribe(self):
+        if not self.bus:
+            return
+        self.sub_id = self.bus.signal_subscribe(
+            'org.freedesktop.ratbag1',
+            'org.freedesktop.DBus.Properties',
+            'PropertiesChanged',
+            None,
+            None,
+            Gio.DBusSignalFlags.NONE,
+            self._on_properties_changed,
+            None
+        )
+
+    def _on_properties_changed(self, connection, sender, object_path, interface, signal_name, parameters, user_data):
+        iface_name, changed_props, invalidated = parameters.unpack()
+        if iface_name == 'org.freedesktop.ratbag1.Resolution':
+            if 'IsActive' in changed_props and changed_props['IsActive'] is True:
+                for r in self.resolutions:
+                    if r['path'] == object_path:
+                        r['is_active'] = True
+                        self.active_index = r['index']
+                        self.active_dpi = r['dpi']
+                        print(f"[Ratbag DBus] Active DPI changed to: {self.active_dpi} (Stage {self.active_index + 1})", flush=True)
+                        if self.on_dpi_changed:
+                            self.on_dpi_changed(self.active_dpi, self.active_index + 1, notify=True)
+                    else:
+                        r['is_active'] = False
+            elif 'Resolution' in changed_props:
+                new_dpi = changed_props['Resolution']
+                for r in self.resolutions:
+                    if r['path'] == object_path:
+                        r['dpi'] = new_dpi
+                        if r.get('is_active'):
+                            self.active_dpi = new_dpi
+                            print(f"[Ratbag DBus] Active Resolution updated to {new_dpi} DPI", flush=True)
+                            if self.on_dpi_changed:
+                                self.on_dpi_changed(self.active_dpi, self.active_index + 1, notify=True)
+
+    def set_active_index(self, index):
+        if not self.bus or not self.device_path:
+            return False
+        for r in self.resolutions:
+            if r['index'] == index:
+                try:
+                    r_proxy = Gio.DBusProxy.new_sync(
+                        self.bus, Gio.DBusProxyFlags.NONE, None,
+                        'org.freedesktop.ratbag1',
+                        r['path'],
+                        'org.freedesktop.ratbag1.Resolution',
+                        None
+                    )
+                    r_proxy.call_sync('SetActive', None, Gio.DBusCallFlags.NONE, 2000, None)
+                    dev_proxy = Gio.DBusProxy.new_sync(
+                        self.bus, Gio.DBusProxyFlags.NONE, None,
+                        'org.freedesktop.ratbag1',
+                        self.device_path,
+                        'org.freedesktop.ratbag1.Device',
+                        None
+                    )
+                    dev_proxy.call_sync('Commit', None, Gio.DBusCallFlags.NONE, 2000, None)
+                    return True
+                except Exception as e:
+                    print(f"[Ratbag DBus] Failed to set active resolution: {e}", flush=True)
+                    return False
+        return False
+
+
+def handle_dpi_change(dpi_val, stage, notify=True):
+    """Updates the UI and sends desktop notification when DPI changes."""
+    global is_updating_dpi_ui
+
+    def _update():
+        global is_updating_dpi_ui
+        is_updating_dpi_ui = True
+        try:
+            dpi_text = f"{dpi_val} (Ниво {stage})"
+            if 'dpi' in menu_items:
+                menu_items['dpi'].set_label(f"DPI: {dpi_text}")
+
+            # Update radio items selection in submenu
+            if 0 <= (stage - 1) < len(dpi_radio_items):
+                target_radio = dpi_radio_items[stage - 1]
+                if not target_radio.get_active():
+                    target_radio.set_active(True)
+        finally:
+            is_updating_dpi_ui = False
+
+    GLib.idle_add(_update)
+
+    if notify:
+        send_notification(
+            "DPI превключен",
+            f"{dpi_val} DPI (Ниво {stage})",
+            icon="input-mouse",
+            urgency="low"
+        )
+
+
+def event_listener_loop(indicator, dpi_mgr):
     last_pct = None
     last_status = None
     last_low_warn = 0
@@ -149,6 +347,7 @@ def event_listener_loop(indicator):
                 data = dev.read(64, timeout_ms=1000)
                 if data and len(data) >= 5:
                     report_id = data[0]
+                    byte1 = data[1]
                     event_code = data[2]
 
                     # 1. Battery & Connection Event (0x40 or 0x41)
@@ -188,19 +387,23 @@ def event_listener_loop(indicator):
                             last_status = status_code
                             update_ui(indicator, last_pct, last_status, is_connected=True)
 
-                    # 2. DPI Cycle Event (0x10)
-                    elif report_id == 0x03 and event_code == 0x10:
-                        stage = data[3]
-                        dpi_val = DPI_MAP.get(stage, f"Ниво {stage}")
-                        dpi_text = f"{dpi_val} (Ниво {stage})"
-                        if 'dpi' in menu_items:
-                            GLib.idle_add(menu_items['dpi'].set_label, f"DPI: {dpi_text}")
-                        send_notification(
-                            "DPI превключен",
-                            f"{dpi_val} DPI (Ниво {stage})",
-                            icon="input-mouse",
-                            urgency="low"
-                        )
+                    # 2. Hardware DPI Cycle Event
+                    elif report_id == 0x03 and (event_code == 0x10 or (byte1 == 0x10 and 1 <= event_code <= 6)):
+                        stage = data[3] if event_code == 0x10 else event_code
+                        if 1 <= stage <= 6:
+                            dpi_val = DPI_MAP.get(stage, f"Ниво {stage}")
+                            handle_dpi_change(dpi_val, stage, notify=True)
+                            # Sync to ratbagd if available
+                            if dpi_mgr:
+                                dpi_mgr.set_active_index(stage - 1)
+
+                    # 3. Receiver Command Acknowledgement (0x50)
+                    elif report_id == 0x03 and event_code == 0x50:
+                        pass
+
+                    else:
+                        # Log any other non-battery packets for diagnostics
+                        print(f"[HID Debug] Packet: {[hex(x) for x in data[:10]]}", flush=True)
 
         except Exception:
             if dev:
@@ -209,6 +412,7 @@ def event_listener_loop(indicator):
                 except Exception:
                     pass
             time.sleep(1)
+
 
 def main():
     ensure_icons(ICONS_DIR)
@@ -221,6 +425,9 @@ def main():
     indicator.set_icon_theme_path(ICONS_DIR)
     indicator.set_status(AppIndicator3.IndicatorStatus.ACTIVE)
     indicator.set_label("--%", APPINDICATOR_ID)
+
+    # Initialize Ratbag DBus manager
+    dpi_mgr = RatbagDpiManager(on_dpi_changed=handle_dpi_change)
 
     # Context Menu
     menu = Gtk.Menu()
@@ -241,10 +448,47 @@ def main():
     menu.append(item_status)
     menu_items['status'] = item_status
 
-    item_dpi = Gtk.MenuItem(label="DPI: 1600 (Ниво 2)")
-    item_dpi.set_sensitive(False)
-    menu.append(item_dpi)
+    # Initial DPI values
+    current_dpi = dpi_mgr.active_dpi if dpi_mgr.active_dpi is not None else 1600
+    current_stage = (dpi_mgr.active_index + 1) if dpi_mgr.active_index is not None else 2
+
+    # DPI menu item with submenu for fast switching
+    item_dpi = Gtk.MenuItem(label=f"DPI: {current_dpi} (Ниво {current_stage})")
     menu_items['dpi'] = item_dpi
+
+    dpi_submenu = Gtk.Menu()
+    radio_group = None
+
+    # Populate DPI stages in submenu
+    stages = []
+    if dpi_mgr.resolutions:
+        for r in dpi_mgr.resolutions:
+            stages.append((r['index'] + 1, r['dpi']))
+    else:
+        stages = DEFAULT_DPI_STAGES
+
+    for stage_num, dpi_val in stages:
+        label = f"{dpi_val} DPI (Ниво {stage_num})"
+        radio_item = Gtk.RadioMenuItem.new_with_label_from_widget(radio_group, label)
+        if radio_group is None:
+            radio_group = radio_item
+
+        dpi_radio_items.append(radio_item)
+
+        if stage_num == current_stage:
+            radio_item.set_active(True)
+
+        def make_toggled_handler(s_idx):
+            def _handler(widget):
+                if widget.get_active() and not is_updating_dpi_ui:
+                    dpi_mgr.set_active_index(s_idx)
+            return _handler
+
+        radio_item.connect('toggled', make_toggled_handler(stage_num - 1))
+        dpi_submenu.append(radio_item)
+
+    item_dpi.set_submenu(dpi_submenu)
+    menu.append(item_dpi)
 
     item_time = Gtk.MenuItem(label="Последно отчитане: --")
     item_time.set_sensitive(False)
@@ -261,10 +505,12 @@ def main():
     menu.show_all()
     indicator.set_menu(menu)
 
-    worker = threading.Thread(target=event_listener_loop, args=(indicator,), daemon=True)
+    # Launch HID listener worker thread
+    worker = threading.Thread(target=event_listener_loop, args=(indicator, dpi_mgr), daemon=True)
     worker.start()
 
     Gtk.main()
+
 
 if __name__ == "__main__":
     main()
