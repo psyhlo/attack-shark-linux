@@ -30,7 +30,11 @@ except ImportError:
 
 APPINDICATOR_ID = 'attack_shark_battery'
 VENDOR_ID = 0x1d57
-PRODUCT_ID = 0xfa60       # 2.4G Dongle receiver
+# Supported USB PIDs:
+# 0xfa60: 2.4G Wireless Dongle Receiver
+# 0xfa61: Attack Shark X6 Wired USB Mode
+# 0xfa55: Attack Shark X11 / X3 Wired USB Mode
+SUPPORTED_PIDS = [0xfa60, 0xfa61, 0xfa55]
 TARGET_INTERFACE = 2
 
 ICONS_DIR = os.path.expanduser('~/.local/share/attack-shark/icons')
@@ -66,12 +70,16 @@ def send_notification(title: str, message: str, icon: str = "input-mouse", urgen
         pass
 
 
-def find_device_path():
-    """Finds the HID path for Interface 2 of the Compx/Beken wireless receiver."""
-    for dev in hid.enumerate(VENDOR_ID, PRODUCT_ID):
-        if dev.get('interface_number') == TARGET_INTERFACE:
-            return dev['path']
-    return None
+def find_all_device_paths():
+    """Finds the HID path for Interface 2 of any supported Attack Shark device."""
+    found = {}
+    for pid in SUPPORTED_PIDS:
+        for dev in hid.enumerate(VENDOR_ID, pid):
+            if dev.get('interface_number') == TARGET_INTERFACE:
+                path = dev['path']
+                if path not in found:
+                    found[path] = pid
+    return found
 
 
 def get_battery_icon(percentage, is_charging, is_full):
@@ -107,7 +115,7 @@ def update_ui(indicator, pct, status_code, is_connected=True):
 
         if is_full:
             prefix = "⚡ "
-            status_text = "Статус: Напълно заредена (на док)"
+            status_text = "Статус: Напълно заредена (100%)"
         elif is_charging:
             prefix = "⚡ "
             status_text = "Статус: Зареждане..."
@@ -178,7 +186,7 @@ class RatbagDpiManager:
                     None
                 )
                 model = dev_proxy.get_cached_property('Model').unpack()
-                if '1d57:fa60' in model or '1d57:fa55' in model:
+                if any(pid in model for pid in ['1d57:fa60', '1d57:fa61', '1d57:fa55']):
                     self.device_path = dev_path
                     profiles = dev_proxy.get_cached_property('Profiles').unpack()
                     if profiles:
@@ -323,95 +331,129 @@ def handle_dpi_change(dpi_val, stage, notify=True):
         )
 
 
+class BatteryState:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.last_pct = None
+        self.last_status = None
+        self.last_low_warn = 0
+
+
+def process_hid_packet(data, pid, indicator, dpi_mgr, state):
+    report_id = data[0]
+    byte1 = data[1]
+    event_code = data[2]
+
+    # 1. Battery & Connection Event (0x40 or 0x41)
+    if report_id == 0x03 and event_code in (0x40, 0x41):
+        status_code = data[3]  # 1: Discharging, 2: Full, 3: Charging
+        raw_level = data[4]    # 0..10 (steps of 10%) or 0..100
+
+        if raw_level <= 10:
+            pct = raw_level * 10
+        else:
+            pct = raw_level
+
+        if status_code == 2:  # Fully charged
+            pct = 100
+
+        pct = max(0, min(100, pct))
+        print(f"[Battery] Device {hex(pid)}: Status {status_code}, Level {pct}%", flush=True)
+
+        with state.lock:
+            # Charging status change notifications
+            if state.last_status is not None and status_code != state.last_status:
+                if status_code == 3:
+                    send_notification("Attack Shark X6", f"Зареждане... ({pct}%)", icon="battery-charging")
+                elif status_code == 2:
+                    send_notification("Attack Shark X6", "Батерията е напълно заредена (100%)", icon="battery-full")
+
+            # Low battery critical warning (every 15 min)
+            if status_code == 1 and pct <= 15 and (time.time() - state.last_low_warn > 900):
+                state.last_low_warn = time.time()
+                send_notification(
+                    "Attack Shark X6",
+                    f"Ниско ниво на батерията ({pct}%)! Включете кабела или поставете на дока.",
+                    icon="battery-low",
+                    urgency="critical"
+                )
+
+            if pct != state.last_pct or status_code != state.last_status:
+                state.last_pct = pct
+                state.last_status = status_code
+                update_ui(indicator, state.last_pct, state.last_status, is_connected=True)
+
+    # 2. Hardware DPI Cycle Event
+    elif report_id == 0x03 and (event_code == 0x10 or (byte1 == 0x10 and 1 <= event_code <= 6)):
+        stage = data[3] if event_code == 0x10 else event_code
+        if 1 <= stage <= 6:
+            dpi_val = DPI_MAP.get(stage, f"Ниво {stage}")
+            handle_dpi_change(dpi_val, stage, notify=True)
+            if dpi_mgr:
+                dpi_mgr.set_active_index(stage - 1)
+
+    # 3. Receiver Command Acknowledgement (0x50)
+    elif report_id == 0x03 and event_code == 0x50:
+        pass
+
+
+def device_reader_worker(path, pid, indicator, dpi_mgr, state, stop_event):
+    dev = None
+    try:
+        dev = hid.device()
+        dev.open_path(path)
+        print(f"[HID] Opened device {hex(pid)} at {path}", flush=True)
+        while not stop_event.is_set():
+            data = dev.read(64, timeout_ms=1000)
+            if data and len(data) >= 5:
+                process_hid_packet(data, pid, indicator, dpi_mgr, state)
+    except Exception as e:
+        print(f"[HID] Device {hex(pid)} ({path}) disconnected or error: {e}", flush=True)
+    finally:
+        if dev:
+            try:
+                dev.close()
+            except Exception:
+                pass
+
+
 def event_listener_loop(indicator, dpi_mgr):
-    last_pct = None
-    last_status = None
-    last_low_warn = 0
+    state = BatteryState()
+    active_threads = {}  # path: (thread, stop_event)
 
     while True:
-        dev_path = find_device_path()
-        if not dev_path:
-            if last_pct is not None or last_status is not None:
-                last_pct = None
-                last_status = None
-                update_ui(indicator, None, None, is_connected=False)
-            time.sleep(2)
-            continue
-
-        dev = None
         try:
-            dev = hid.device()
-            dev.open_path(dev_path)
+            current_devices = find_all_device_paths()
 
-            while True:
-                data = dev.read(64, timeout_ms=1000)
-                if data and len(data) >= 5:
-                    report_id = data[0]
-                    byte1 = data[1]
-                    event_code = data[2]
+            # Clean up dead threads
+            dead_paths = [p for p, (t, _) in active_threads.items() if not t.is_alive()]
+            for p in dead_paths:
+                del active_threads[p]
 
-                    # 1. Battery & Connection Event (0x40 or 0x41)
-                    if report_id == 0x03 and event_code in (0x40, 0x41):
-                        status_code = data[3]  # 1: Discharging, 2: Full, 3: Charging
-                        raw_level = data[4]    # 0..10 (steps of 10%) or 0..100
+            # Start worker for any newly connected device
+            for path, pid in current_devices.items():
+                if path not in active_threads:
+                    stop_ev = threading.Event()
+                    t = threading.Thread(
+                        target=device_reader_worker,
+                        args=(path, pid, indicator, dpi_mgr, state, stop_ev),
+                        daemon=True
+                    )
+                    t.start()
+                    active_threads[path] = (t, stop_ev)
 
-                        if raw_level <= 10:
-                            pct = raw_level * 10
-                        else:
-                            pct = raw_level
+            # If no devices are available at all
+            if not current_devices and not active_threads:
+                with state.lock:
+                    if state.last_pct is not None or state.last_status is not None:
+                        state.last_pct = None
+                        state.last_status = None
+                        update_ui(indicator, None, None, is_connected=False)
 
-                        if status_code == 2:  # Fully charged on dock
-                            pct = 100
+        except Exception as e:
+            print(f"[Device Supervisor Error] {e}", flush=True)
 
-                        pct = max(0, min(100, pct))
-
-                        # Charging status change notifications
-                        if last_status is not None and status_code != last_status:
-                            if status_code == 3:
-                                send_notification("Attack Shark X6", f"Зареждане... ({pct}%)", icon="battery-charging")
-                            elif status_code == 2:
-                                send_notification("Attack Shark X6", "Батерията е напълно заредена (100%)", icon="battery-full")
-
-                        # Low battery critical warning (every 15 min)
-                        if status_code == 1 and pct <= 15 and (time.time() - last_low_warn > 900):
-                            last_low_warn = time.time()
-                            send_notification(
-                                "Attack Shark X6",
-                                f"Ниско ниво на батерията ({pct}%)! Поставете мишката на дока.",
-                                icon="battery-low",
-                                urgency="critical"
-                            )
-
-                        if pct != last_pct or status_code != last_status:
-                            last_pct = pct
-                            last_status = status_code
-                            update_ui(indicator, last_pct, last_status, is_connected=True)
-
-                    # 2. Hardware DPI Cycle Event
-                    elif report_id == 0x03 and (event_code == 0x10 or (byte1 == 0x10 and 1 <= event_code <= 6)):
-                        stage = data[3] if event_code == 0x10 else event_code
-                        if 1 <= stage <= 6:
-                            dpi_val = DPI_MAP.get(stage, f"Ниво {stage}")
-                            handle_dpi_change(dpi_val, stage, notify=True)
-                            # Sync to ratbagd if available
-                            if dpi_mgr:
-                                dpi_mgr.set_active_index(stage - 1)
-
-                    # 3. Receiver Command Acknowledgement (0x50)
-                    elif report_id == 0x03 and event_code == 0x50:
-                        pass
-
-                    else:
-                        # Log any other non-battery packets for diagnostics
-                        print(f"[HID Debug] Packet: {[hex(x) for x in data[:10]]}", flush=True)
-
-        except Exception:
-            if dev:
-                try:
-                    dev.close()
-                except Exception:
-                    pass
-            time.sleep(1)
+        time.sleep(1.5)
 
 
 def main():
