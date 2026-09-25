@@ -116,15 +116,19 @@ def update_ui(indicator, pct, status_code, is_connected=True):
         if is_full:
             prefix = "⚡ "
             status_text = "Статус: Напълно заредена (100%)"
+            level_text = "Батерия: 100% (Заредена)"
+            label = "⚡ 100%"
         elif is_charging:
             prefix = "⚡ "
             status_text = "Статус: Зареждане..."
+            level_text = f"Батерия: Зарежда се ({pct}%)"
+            label = "⚡ Зареждане..."
         else:
             prefix = ""
             status_text = "Статус: На батерия"
+            level_text = f"Батерия: {pct}%"
+            label = f"{pct}%"
 
-        level_text = f"Батерия: {pct}%"
-        label = f"{prefix}{pct}%"
         icon = get_battery_icon(pct, is_charging, is_full)
         desc = f"Attack Shark X6: {pct}%"
 
