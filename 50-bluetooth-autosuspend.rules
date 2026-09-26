@@ -1,0 +1,2 @@
+# Disable USB autosuspend for Realtek RTL8761BU Bluetooth adapter (0bda:a729)
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="0bda", ATTRS{idProduct}=="a729", ATTR{power/control}="on"
