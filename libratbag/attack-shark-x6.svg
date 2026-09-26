@@ -137,10 +137,10 @@
        rx="5.0"
        ry="5.0" />
     <!-- Upper DPI Button (-) -->
-    <g id="button5" transform="translate(0,400.00009)" inkscape:label="#button5">
+    <g id="button6" transform="translate(0,400.00009)" inkscape:label="#button6">
       <rect
          style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-         id="button5-body"
+         id="button6-body"
          x="274.0"
          y="116.5"
          width="15.0"
@@ -153,10 +153,10 @@
          id="dpi-minus-glyph" />
     </g>
     <!-- Lower DPI Button (+) -->
-    <g id="button5-sub" transform="translate(0,400.00009)" inkscape:label="#button5-sub">
+    <g id="button5" transform="translate(0,400.00009)" inkscape:label="#button5">
       <rect
          style="color:#000000;display:inline;overflow:visible;opacity:1;fill:#ffffff;fill-opacity:1;stroke:#888a85;stroke-width:0.9;stroke-linecap:butt;stroke-linejoin:bevel;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-         id="button5-sub-body"
+         id="button5-body"
          x="274.0"
          y="136.5"
          width="15.0"
@@ -274,9 +274,33 @@
          y="213.12752" />
     </g>
     <g
+       id="button6-path">
+      <rect
+         y="120.8"
+         x="485"
+         height="1"
+         width="1"
+         id="button6-leader"
+         style="color:#000000;text-align:start;overflow:visible;fill:#888a85;fill-opacity:1;stroke:none;stroke-linecap:round"
+         inkscape:label="#rect871" />
+      <path
+         style="color:#000000;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
+         d="M 484.55132,121.3 H 289.5"
+         id="path-btn6"
+         inkscape:connector-curvature="0"
+         sodipodi:nodetypes="cc" />
+      <rect
+         style="color:#000000;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
+         id="rect-btn6"
+         width="6.999999"
+         height="6.999999"
+         x="293.0"
+         y="117.8" />
+    </g>
+    <g
        id="button5-path">
       <rect
-         y="124.5"
+         y="161.2"
          x="485"
          height="1"
          width="1"
@@ -285,17 +309,17 @@
          inkscape:label="#rect871" />
       <path
          style="color:#000000;overflow:visible;opacity:1;fill:none;fill-opacity:1;stroke:#888a85;stroke-width:1;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
-         d="M 484.55132,125.0 H 289.5"
-         id="path51"
+         d="M 484.55132,161.7 H 340.0 L 324.0,145.0 H 289.5"
+         id="path-btn5"
          inkscape:connector-curvature="0"
-         sodipodi:nodetypes="cc" />
+         sodipodi:nodetypes="cccc" />
       <rect
          style="color:#000000;overflow:visible;opacity:1;fill:#2e3436;fill-opacity:1;stroke:none;stroke-width:2;stroke-linecap:square;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;marker:none;paint-order:normal"
-         id="rect53"
+         id="rect-btn5"
          width="6.999999"
          height="6.999999"
          x="293.0"
-         y="121.5" />
+         y="141.5" />
     </g>
     <g
        id="button2-path"
