@@ -110,18 +110,13 @@ def update_ui(indicator, pct, status_code, is_connected=True):
         level_text = "Батерия: Неизвестно"
         status_text = "Статус: Приемникът не е открит"
     else:
-        is_charging = (status_code == 3)
-        is_full = (status_code == 2)
+        is_charging = (status_code in (2, 3))
+        is_full = False
 
-        if is_full:
+        if is_charging:
             prefix = "⚡ "
-            status_text = "Статус: Напълно заредена (100%)"
-            level_text = "Батерия: 100% (Заредена)"
-            label = "⚡ 100%"
-        elif is_charging:
-            prefix = "⚡ "
-            status_text = "Статус: Зареждане..."
-            level_text = f"Батерия: Зарежда се ({pct}%)"
+            status_text = "Статус: Зареждане (пулсира червено)"
+            level_text = "Батерия: Зарежда се (при 100% свети постоянно зелено)"
             label = "⚡ Зареждане..."
         else:
             prefix = ""
@@ -130,7 +125,7 @@ def update_ui(indicator, pct, status_code, is_connected=True):
             label = f"{pct}%"
 
         icon = get_battery_icon(pct, is_charging, is_full)
-        desc = f"Attack Shark X6: {pct}%"
+        desc = "Attack Shark X6: Зареждане..." if is_charging else f"Attack Shark X6: {pct}%"
 
     GLib.idle_add(indicator.set_label, label, APPINDICATOR_ID)
     GLib.idle_add(indicator.set_icon_full, icon, desc)
@@ -358,22 +353,22 @@ def process_hid_packet(data, pid, indicator, dpi_mgr, state):
         else:
             pct = raw_level
 
-        if status_code == 2:  # Fully charged
-            pct = 100
-
+        is_charging = (status_code in (2, 3)) or (pid == 0xfa61)
         pct = max(0, min(100, pct))
-        print(f"[Battery] Device {hex(pid)}: Status {status_code}, Level {pct}%", flush=True)
+        print(f"[Battery] Device {hex(pid)}: Status {status_code}, Level {pct}% (charging={is_charging})", flush=True)
 
         with state.lock:
             # Charging status change notifications
-            if state.last_status is not None and status_code != state.last_status:
-                if status_code == 3:
-                    send_notification("Attack Shark X6", f"Зареждане... ({pct}%)", icon="battery-charging")
-                elif status_code == 2:
-                    send_notification("Attack Shark X6", "Батерията е напълно заредена (100%)", icon="battery-full")
+            was_charging = (state.last_status in (2, 3)) if state.last_status is not None else False
+
+            if state.last_status is not None and was_charging != is_charging:
+                if is_charging:
+                    send_notification("Attack Shark X6", "Зареждане... (Мишката пулсира червено)", icon="battery-charging")
+                else:
+                    send_notification("Attack Shark X6", f"Режим на батерия ({pct}%)", icon="input-mouse")
 
             # Low battery critical warning (every 15 min)
-            if status_code == 1 and pct <= 15 and (time.time() - state.last_low_warn > 900):
+            if not is_charging and pct <= 15 and (time.time() - state.last_low_warn > 900):
                 state.last_low_warn = time.time()
                 send_notification(
                     "Attack Shark X6",
