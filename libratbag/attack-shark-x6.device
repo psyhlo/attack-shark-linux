@@ -1,7 +1,7 @@
 [Device]
 Name=Attack Shark X6
-# Wired (FA55) and 2.4 GHz wireless adapter (FA60)
-DeviceMatch=usb:1d57:fa55;usb:1d57:fa60
+# Wired (FA55, FA61) and 2.4 GHz wireless adapter (FA60)
+DeviceMatch=usb:1d57:fa55;usb:1d57:fa60;usb:1d57:fa61
 DeviceType=mouse
 Driver=attackshark
 LedType=rgb
