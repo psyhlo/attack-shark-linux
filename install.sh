@@ -11,17 +11,18 @@ mkdir -p "$HOME/.local/share/attack-shark/icons"
 mkdir -p "$HOME/.config/systemd/user"
 
 # 2. Copy scripts
-echo "[1/4] Installing application scripts to ~/.local/bin..."
+echo "[1/4] Installing application scripts..."
 cp "$SCRIPT_DIR/src/attack_shark_tray.py" "$HOME/.local/bin/attack_shark_tray.py"
-cp "$SCRIPT_DIR/src/icons.py" "$HOME/.local/bin/icons.py"
-chmod +x "$HOME/.local/bin/attack_shark_tray.py" "$HOME/.local/bin/icons.py"
+cp "$SCRIPT_DIR/src/icons.py" "$HOME/.local/share/attack-shark/icons.py"
+rm -f "$HOME/.local/bin/icons.py"
+chmod +x "$HOME/.local/bin/attack_shark_tray.py"
 
 # Maintain backward compatibility with existing ~/.local/bin/attack_shark_battery.py
 ln -sf "$HOME/.local/bin/attack_shark_tray.py" "$HOME/.local/bin/attack_shark_battery.py"
 
 # 3. Generate icons
 echo "[2/4] Generating SVG icon theme..."
-python3 "$HOME/.local/bin/icons.py" "$HOME/.local/share/attack-shark/icons"
+python3 "$HOME/.local/share/attack-shark/icons.py" "$HOME/.local/share/attack-shark/icons"
 
 # 4. Install systemd user service
 echo "[3/4] Setting up systemd user service..."

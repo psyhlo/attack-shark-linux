@@ -14,7 +14,7 @@ Support for Attack Shark mice (`VID 0x1d57, PID 0xfa60 / 0xfa55`) is currently i
 * **[libratbag Pull Request #1822](https://github.com/libratbag/libratbag/pull/1822)**: *Add Attack Shark driver and Attack Shark X11 Device profile*.
 
 ### Files Included Here:
-1. `attack-shark-x6.device`: Device profile defining the Attack Shark X6 matching `usb:1d57:fa55` and `usb:1d57:fa60`.
+1. `attack-shark-x6.device`: Device profile defining the Attack Shark X6 matching `usb:1d57:fa55`, `usb:1d57:fa60`, and `usb:1d57:fa61`.
 2. `attack-shark-x6.svg`: SVG button layout enabling Piper's interactive visual button-mapping interface.
 
 ## How to Enable in Libratbag / Piper

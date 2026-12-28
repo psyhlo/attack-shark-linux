@@ -6,6 +6,7 @@ Monitors battery level, charging status, and DPI changes via USB HID & libratbag
 
 import os
 import sys
+import json
 import time
 import signal
 import datetime
@@ -23,11 +24,15 @@ gi.require_version('Gtk', '3.0')
 gi.require_version('AppIndicator3', '0.1')
 from gi.repository import Gtk, AppIndicator3, GLib, Gio
 
-# Try importing icons module from same directory
+# Try importing icons module from same directory, src/, or ~/.local/share/attack-shark
 try:
     from icons import ensure_icons
 except ImportError:
-    from src.icons import ensure_icons
+    try:
+        from src.icons import ensure_icons
+    except ImportError:
+        sys.path.insert(0, os.path.expanduser('~/.local/share/attack-shark'))
+        from icons import ensure_icons
 
 APPINDICATOR_ID = 'attack_shark_battery'
 VENDOR_ID = 0x1d57
@@ -44,9 +49,12 @@ PID_LABELS = {
 }
 TARGET_INTERFACE = 2
 STALE_TIMEOUT_SEC = 90
+BATTERY_DEBOUNCE_SEC = 12.0
+FULL_DEBOUNCE_SEC = 30.0
 DEBUG = os.environ.get("ATTACK_SHARK_DEBUG") == "1" or "--debug" in sys.argv
 
 ICONS_DIR = os.path.expanduser('~/.local/share/attack-shark/icons')
+STATE_FILE = os.path.expanduser('~/.local/share/attack-shark/state.json')
 
 # Fallback DPI Stage to DPI value mapping (Factory defaults for PixArt PAW3395)
 DEFAULT_DPI_STAGES = [
@@ -143,12 +151,13 @@ def update_ui(indicator, pct, status_code, pid=None, is_connected=True, is_stale
         is_full = (status_code == 2)
 
         if is_charging:
-            label = f"⚡ {pct}%"
             if is_full:
+                label = f"⚡ {pct}%"
                 level_text = f"Батерия: {pct}% (Заредена)"
                 status_text = f"Статус: Напълно заредена ({conn_label})"
                 desc = f"Attack Shark X6: {pct}% (Заредена)"
             else:
+                label = "⚡"
                 level_text = f"Батерия: {pct}% (Зарежда се)"
                 status_text = f"Статус: Зареждане ({conn_label})"
                 desc = f"Attack Shark X6: {pct}% (Зареждане)"
@@ -186,7 +195,7 @@ class RatbagDpiManager:
         self.devices = {}  # pid (int) -> {'dev_path', 'profile_path', 'resolutions', 'active_index', 'active_dpi'}
         self.path_to_pid = {}  # resolution object_path -> pid
         self.preferred_pid = None
-        self.desired_index = None
+        self.desired_index = self._load_saved_dpi_index()
         self.sub_id = None
         self._suppressed_notify = {}  # (pid, index) -> monotonic expiry
 
@@ -196,6 +205,25 @@ class RatbagDpiManager:
             self._subscribe()
         except Exception as e:
             print(f"[Ratbag DBus] Init warning: {e}", flush=True)
+
+    @staticmethod
+    def _load_saved_dpi_index():
+        try:
+            with open(STATE_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            idx = data.get('dpi_index')
+            return idx if isinstance(idx, int) and 0 <= idx < 6 else None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _save_dpi_index(index):
+        try:
+            os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+            with open(STATE_FILE, 'w', encoding='utf-8') as f:
+                json.dump({'dpi_index': index}, f)
+        except Exception as e:
+            debug_log(f"[State] Failed to save DPI index: {e}")
 
     def has_device(self):
         return bool(self.devices)
@@ -283,6 +311,15 @@ class RatbagDpiManager:
                     profiles = profiles_var.unpack() if profiles_var else []
                     if profiles:
                         self._load_resolutions(pid, dev_path, profiles[0])
+
+            if self.desired_index is not None:
+                for dev_pid, d in list(self.devices.items()):
+                    if d['active_index'] != self.desired_index:
+                        print(
+                            f"[Ratbag DBus] Restoring saved DPI stage {self.desired_index + 1} on {hex(dev_pid)}",
+                            flush=True
+                        )
+                        self._apply_index_to_device(dev_pid, d, self.desired_index, suppress_notify=True)
 
             dev = self.get_active_device()
             if dev:
@@ -378,6 +415,9 @@ class RatbagDpiManager:
                         dev['active_index'] = r['index']
                         dev['active_dpi'] = r['dpi']
                         notify = not self._is_notify_suppressed(pid, r['index'])
+                        if notify:
+                            self.desired_index = r['index']
+                            self._save_dpi_index(r['index'])
                         if is_current_dev:
                             debug_log(f"[Ratbag DBus] Active DPI changed to: {r['dpi']} (Stage {r['index'] + 1})")
                             if self.on_dpi_changed:
@@ -436,6 +476,7 @@ class RatbagDpiManager:
         if not self.bus or not self.devices:
             return False
         self.desired_index = index
+        self._save_dpi_index(index)
         primary_dev = self.devices.get(preferred_pid) if preferred_pid in self.devices else self.get_active_device()
         any_ok = False
         for dev_pid, dev in list(self.devices.items()):
@@ -507,6 +548,9 @@ class BatteryState:
         self.last_packet_by_pid = {}  # pid -> monotonic timestamp
         self.high_res_pids = set()    # pids observed sending > 10 (0..100 scale)
         self.is_stale = False
+        self.pending_pct = None
+        self.pending_pct_since = 0.0
+        self.full_since = None
 
 
 def process_hid_packet(data, pid, indicator, dpi_mgr, state):
@@ -544,6 +588,35 @@ def process_hid_packet(data, pid, indicator, dpi_mgr, state):
 
             pct = max(0, min(100, pct))
             is_charging = (status_code in (2, 3)) or (pid in WIRED_PIDS)
+            was_charging = (
+                (state.last_status in (2, 3)) or (state.last_pid in WIRED_PIDS)
+                if state.last_status is not None
+                else False
+            )
+
+            # Debounce Status 2 (Full) to avoid premature "100% charged" alerts
+            if status_code == 2:
+                if state.full_since is None:
+                    state.full_since = now
+                if (now - state.full_since) < FULL_DEBOUNCE_SEC:
+                    status_code = 3
+            else:
+                state.full_since = None
+
+            # Hysteresis on discharging battery % to filter 10-step voltage oscillation
+            if state.last_pct is None or was_charging != is_charging or abs(pct - state.last_pct) >= 20:
+                state.pending_pct = None
+            elif not is_charging and pct != state.last_pct:
+                if pct != state.pending_pct:
+                    state.pending_pct = pct
+                    state.pending_pct_since = now
+                    pct = state.last_pct
+                elif (now - state.pending_pct_since) < BATTERY_DEBOUNCE_SEC:
+                    pct = state.last_pct
+                else:
+                    state.pending_pct = None
+            else:
+                state.pending_pct = None
 
             changed = (
                 pct != state.last_pct
@@ -561,18 +634,16 @@ def process_hid_packet(data, pid, indicator, dpi_mgr, state):
                     f"[Battery] Device {hex(pid)}: Status {status_code}, Level {pct}% (charging={is_charging})"
                 )
 
-            # Charging status change notifications
-            was_charging = (
-                (state.last_status in (2, 3)) or (state.last_pid in WIRED_PIDS)
-                if state.last_status is not None
-                else False
-            )
-
             if state.last_status is not None and was_charging != is_charging:
                 if is_charging:
-                    send_notification("Attack Shark X6", f"Зареждане ({pct}%)", icon="battery-charging")
+                    if status_code == 2:
+                        send_notification("Attack Shark X6", f"Напълно заредена ({pct}%)", icon="battery-full-charged")
+                    else:
+                        send_notification("Attack Shark X6", "Зареждане...", icon="battery-charging")
                 else:
                     send_notification("Attack Shark X6", f"Режим на батерия ({pct}%)", icon="input-mouse")
+            elif state.last_status is not None and state.last_status != 2 and status_code == 2:
+                send_notification("Attack Shark X6", f"Напълно заредена ({pct}%)", icon="battery-full-charged")
 
             # Low battery critical warning (every 15 min)
             if not is_charging and pct <= 15 and (time.time() - state.last_low_warn > 900):

@@ -1,6 +1,6 @@
 # Attack Shark Linux 🦈
 
-Linux battery tray indicator, hardware status monitor, and [Piper](https://github.com/libratbag/piper) / [libratbag](https://github.com/libratbag/libratbag) integration for **Attack Shark** wireless gaming mice (**X6**, **X11**, **X3**, **R1**) and compatible Compx/Beken devices (`1d57:fa60` / `1d57:fa55`).
+Linux battery tray indicator, hardware status monitor, and [Piper](https://github.com/libratbag/piper) / [libratbag](https://github.com/libratbag/libratbag) integration for **Attack Shark** wireless gaming mice (**X6**, **X11**, **X3**, **R1**) and compatible Compx/Beken devices (`1d57:fa60` / `1d57:fa61` / `1d57:fa55`).
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform: Linux](https://img.shields.io/badge/Platform-Linux-blue.svg)]()
@@ -11,23 +11,24 @@ Linux battery tray indicator, hardware status monitor, and [Piper](https://githu
 ## Features ✨
 
 * **Dynamic Vector Mouse Icon**: Automatically tints to reflect remaining battery life:
-  * 🟢 **Deep Emerald Green** ($\ge 70\%$)
-  * 🟢 **Light Mint Green** ($50\% - 69\%$)
-  * 🟡 **Vibrant Yellow** ($25\% - 49\%$)
-  * 🟠 **Warning Orange** ($15\% - 24\%$)
-  * 🔴 **Critical Red** ($< 15\%$)
+  * 🟢 **Deep Emerald Green** (≥ 70%)
+  * 🟢 **Light Mint Green** (50% – 69%)
+  * 🟡 **Vibrant Yellow** (25% – 49%)
+  * 🟠 **Warning Orange** (15% – 24%)
+  * 🔴 **Critical Red** (< 15%)
   * 🔵 **Electric Blue with ⚡ Bolt** (Charging on dock or cable)
+  * 🟢 **Emerald Green with ⚡ Bolt** (Fully charged on dock or cable)
   * ⚪ **Muted Gray** (Disconnected / sleep mode)
 * **Accurate Battery Percentage**: Correctly decodes the Compx 10-step scaling protocol (fixes the notorious "stuck at 64%" bug).
-* **Live DPI Tracking**: Listens for physical DPI button presses and reports active sensitivity in real time.
+* **Bidirectional DPI Sync**: Listens for physical DPI button presses, syncs with `ratbagd` / Piper over D-Bus, and lets you switch DPI stages directly from the tray submenu.
 * **Desktop Notifications (OSD)**:
   * Notification on DPI stage switch (e.g. `DPI превключен: 1600 DPI (Ниво 2)`).
-  * Warning alert when battery drops below $15\%$.
-  * Notification when mouse is placed on charging dock or reaches 100%.
+  * Warning alert when battery drops to or below 15%.
+  * Notification when mouse starts charging or returns to battery mode.
 * **Clean System Tray / AppIndicator Menu**:
-  * Mouse model & connection mode.
-  * Real-time battery percentage & charging status.
-  * Current DPI stage.
+  * Mouse model & active connection mode (`2.4G Wireless` / `USB Кабел`).
+  * Real-time battery percentage, charging status, and sleep detection (`Мишката спи` after 90s idle).
+  * Current DPI stage & quick-switch submenu.
   * Timestamp of last communication.
 * **Persistent Systemd Service**: Seamless autostart on login via `systemd --user`.
 * **Piper & Libratbag Support**: Includes `.device` configuration and SVG layout for mouse customization in Piper.
@@ -48,7 +49,7 @@ When probing the Compx wireless receiver interface 2 (`0x1d57:0xfa60`), the mous
 * **Byte 2 (`0x40`)**: **Message Opcode** (`0x40` = Battery Status Event).
   * In decimal, `0x40` equals **`64`**! Naive scripts misread Byte 2 as the percentage, permanently locking the display to 64%.
 * **Byte 3 (`0x01`)**: Charging status (`1`: Discharging / Battery, `2`: Fully charged on dock, `3`: Charging in progress).
-* **Byte 4 (`0x0a` = 10)**: **Actual Battery Level** (transmitted in 10 steps from $0$ to $10$, where $10 \times 10 = 100\%$).
+* **Byte 4 (`0x0a` = 10)**: **Actual Battery Level** (transmitted in 10 steps from `0` to `10`, where `10 × 10 = 100%`).
 
 ---
 
@@ -99,7 +100,7 @@ systemctl --user status attack-shark-battery.service
 * Attack Shark driver support is currently developed in **[libratbag PR #1822](https://github.com/libratbag/libratbag/pull/1822)**.
 
 This repository provides:
-* [`libratbag/attack-shark-x6.device`](libratbag/attack-shark-x6.device): Device configuration file matching `usb:1d57:fa55` and `usb:1d57:fa60`.
+* [`libratbag/attack-shark-x6.device`](libratbag/attack-shark-x6.device): Device configuration file matching `usb:1d57:fa55`, `usb:1d57:fa60`, and `usb:1d57:fa61`.
 * [`libratbag/attack-shark-x6.svg`](libratbag/attack-shark-x6.svg): Interactive vector map for Piper's button binding interface.
 
 See [`libratbag/README.md`](libratbag/README.md) for step-by-step instructions on building libratbag with Attack Shark support.
